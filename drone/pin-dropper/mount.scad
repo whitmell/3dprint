@@ -4,7 +4,7 @@
 //  - Bracket: set part="bracket", Render (F6), File -> Export -> STL
 //  - Pin arm: set part="pinarm", Render (F6), File -> Export -> STL
 
-part = "pinarm"; // "bracket" or "pinarm"
+part = "bracket"; // "bracket", "pinarm", or "strap"
 
 // ------------------------
 // Servo / fit parameters
@@ -27,13 +27,15 @@ earShelfZTop   = 18.0;     // from servo bottom to top of ear shelf (VERIFY on y
 earSlotDepth   = 3.0;
 earSlotLen     = 6.0;
 
+
+
 // ------------------------
 // Bracket parameters
 // ------------------------
 wall = 2.0;
 base = 2.5;
 
-cableNotchW = 6.0;
+cableNotchW = 9.0;
 cableNotchH = 3.0;
 
 windowX = 14.0;
@@ -82,6 +84,16 @@ outerLen = pocketLen + 2*wall;
 outerWid = pocketWid + 2*wall;
 outerHgt = pocketHgt + base;
 
+//earNotchLen = 8.0;          // along X
+//earNotchDepth = wall + 1.0; // how far into the rim
+//earNotchZ = base + pocketHgt - 6.0; // approximate ear plane; adjust
+//earNotchH = 8.0;            // vertical notch height
+
+earNotchLen   = 12.0;          // along Y (width of notch)
+earNotchDepth = wall + 1.0;   // how far into the rim
+earNotchZ     = base + pocketHgt - 8.0;  // start a bit below the top rim
+earNotchH     = 10.0;         // notch height
+
 // Place origin at bracket center on XY, bottom at Z=0
 // Pocket centered on XY, starts at Z=base
 
@@ -89,8 +101,10 @@ if (part == "bracket") {
   bracket();
 } else if (part == "pinarm") {
   pinarm();
-} else {
-  echo("Set part to \"bracket\" or \"pinarm\"");
+} else if (part == "strap") {
+  strap();
+}  else {
+  echo("Set part to \"bracket\", \"pinarm\", or \"strap\"");
 }
 
 // ------------------------
@@ -105,12 +119,11 @@ module bracket() {
         cube([outerLen, outerWid, outerHgt], center=false);
 
       // Hook ledge (front face, centered)
-      // Front = +X direction
       hookZ = base + hookHgtFromBase;
       translate([outerLen/2 - wall, -hookLedgeW/2, hookZ])
         cube([hookLedgeD, hookLedgeW, 3.0], center=false);
 
-      // Hook lip (small ridge at outer edge of ledge)
+      // Hook lip
       translate([outerLen/2 - wall + hookLedgeD - 1.0, -hookLedgeW/2, hookZ + 3.0])
         cube([1.0, hookLedgeW, hookLipH], center=false);
     }
@@ -119,61 +132,57 @@ module bracket() {
     translate([-pocketLen/2, -pocketWid/2, base])
       cube([pocketLen, pocketWid, pocketHgt], center=false);
 
-    // Ear slots (left/right) - cut into side walls at ear height
-    earSlotZ = base + earShelfZTop - (earThickness + earSlotClear)/2;
-    earSlotH = earThickness + earSlotClear;
+    // -------------------------
+    // EAR PASS-THROUGH NOTCHES
+    // -------------------------
+    // These allow the servo to drop in from the top without ears catching.
+    // Place them near the TOP rim so ears can pass.
+    // Assumes ears protrude front/back (±X). If yours protrude left/right, swap to ±Y.
+    // Define these params globally (or above): earNotchLen, earNotchDepth, earNotchZ, earNotchH
 
-    // Left side slot
-    translate([-earsOverallLen/2, -(pocketWid/2 + wall), earSlotZ])
-      cube([earSlotLen, earSlotDepth, earSlotH], center=false);
+    // FRONT wall notch (+X)
+    translate([outerLen/2 - earNotchDepth, -earNotchLen/2, earNotchZ])
+      cube([earNotchDepth, earNotchLen, earNotchH], center=false);
 
-    translate([earsOverallLen/2 - earSlotLen, -(pocketWid/2 + wall), earSlotZ])
-      cube([earSlotLen, earSlotDepth, earSlotH], center=false);
+    // BACK wall notch (-X)
+    translate([-outerLen/2, -earNotchLen/2, earNotchZ])
+      cube([earNotchDepth, earNotchLen, earNotchH], center=false);
 
-    // Right side slot
-    translate([-earsOverallLen/2, (pocketWid/2 + wall - earSlotDepth), earSlotZ])
-      cube([earSlotLen, earSlotDepth, earSlotH], center=false);
+    // -------------------------
+    // CLAMP STRAP SCREW HOLES (M3)
+    // -------------------------
+    // Two vertical holes in the top rim to mount a strap that clamps the servo ears.
+    // Strap sits on top, screws go down into nuts/heat-set inserts (recommended) or threaded plastic.
+    strapHoleDia = 3.2;          // M3 clearance
+    strapHoleX = 0;              // centered front/back
+    strapHoleY = (outerWid/2) - (wall + 3.5); // near each side
+    strapHoleZ0 = outerHgt - 10; // start below top surface for clean hole
 
-    translate([earsOverallLen/2 - earSlotLen, (pocketWid/2 + wall - earSlotDepth), earSlotZ])
-      cube([earSlotLen, earSlotDepth, earSlotH], center=false);
+    // Left strap hole (near -Y)
+    translate([strapHoleX, -strapHoleY, 0])
+      cylinder(h=outerHgt+1, d=strapHoleDia, center=false, $fn=48);
 
-    // Ear screw through-holes (left/right along X) - go through entire bracket width (Y)
-    holeZ = base + earShelfZTop - earSlotH/2;
-    for (sx = [-earHoleSpacing/2, earHoleSpacing/2]) {
-      translate([sx, 0, holeZ])
-        rotate([90,0,0])
-          cylinder(h=outerWid+2, d=earHoleDia, center=true, $fn=48);
-    }
+    // Right strap hole (near +Y)
+    translate([strapHoleX, strapHoleY, 0])
+      cylinder(h=outerHgt+1, d=strapHoleDia, center=false, $fn=48);
 
     // Cable notch (rear-bottom)
-    // Rear = -X direction
     translate([-outerLen/2, -cableNotchW/2, 0])
       cube([wall + 1.0, cableNotchW, base + cableNotchH], center=false);
 
-    // Side windows to reduce weight
-    // Left window
-    translate([-windowX/2, -outerWid/2 + windowRib, base + (pocketHgt - windowZ)/2])
-      cube([windowX, wall + pocketWid + wall - 2*windowRib, windowZ], center=false);
-
-    // Keep ribs by limiting window depth into walls:
-    // Re-cut to only remove from side walls area (do two cuts, one per wall)
-    // Left wall
+    // Side windows to reduce weight (optional)
+    // Left wall window
     translate([-windowX/2, -outerWid/2, base + (pocketHgt - windowZ)/2])
       cube([windowX, wall, windowZ], center=false);
-    // Right wall
+
+    // Right wall window
     translate([-windowX/2, outerWid/2 - wall, base + (pocketHgt - windowZ)/2])
       cube([windowX, wall, windowZ], center=false);
 
-    // Front opening (optional) - helps servo insertion; keep a front bridge
-    // Comment this in if you want an open-front bracket:
-    //translate([outerLen/2 - wall - 0.01, -pocketWid/2, base])
-    //  cube([wall + 0.02, pocketWid, pocketHgt], center=false);
+    // Optional front opening for visibility/insertion
+    // translate([outerLen/2 - wall - 0.01, -pocketWid/2, base])
+    //   cube([wall + 0.02, pocketWid, pocketHgt], center=false);
   }
-
-  // Reference: pin should sit slightly below ledge top when closed:
-  // Ledge top Z = base + hookHgtFromBase + 3.0
-  // Target pin center ~ (ledge top - pinClearFromLedge)
-  // You set that by choosing your servo horn orientation and pin arm length.
 }
 
 module pinarm() {
@@ -216,6 +225,66 @@ module pinarm() {
     // Optional chamfer for pin hole entry (helps press-fit metal pin)
     translate([pinRadiusFromCenter, 0, armPlateT+pinCollarT-0.01])
       cylinder(h=1.0, d1=pinHoleDia+1.0, d2=pinHoleDia, center=false, $fn=64);
+  }
+}
+
+module strap() {
+  // ---- Match these to your bracket's strap hole placement ----
+  strapHoleDia = 3.2;                 // M3 clearance
+  strapHoleY   = (outerWid/2) - (wall + 3.5);  // MUST match bracket()
+  holeSpacingY = 2 * strapHoleY;
+
+  // ---- Strap geometry (tune as needed) ----
+  strapT     = 3.0;   // thickness
+  strapW     = 14.0;  // width (X direction)
+  strapL     = holeSpacingY + 12.0; // overall length (Y direction), adds edge margin
+  edgeMargin = 6.0;   // material past each hole center to strap end
+
+  // Center cutout to avoid hitting the servo horn / case top
+  // (this makes it a "bridge" that presses on ears, not the horn area)
+  cutoutX = strapW - 2.0;   // leave small ribs on sides
+  cutoutY = holeSpacingY - 6.0; // leave meat near holes
+  cutoutZ = strapT + 0.2;
+
+  // Optional "ear pads" that actually press on the servo ears.
+  // These sit near the holes and increase contact area.
+  padT = 1.5;
+  padX = strapW;
+  padY = 8.0;
+
+  difference() {
+    union() {
+      // Main strap plate, centered at origin in XY
+      translate([-strapW/2, -strapL/2, 0])
+        cube([strapW, strapL, strapT], center=false);
+
+      // Ear pads (underside) - presses on the ears more than the case
+      translate([-padX/2, -strapHoleY - padY/2, -padT])
+        cube([padX, padY, padT], center=false);
+
+      translate([-padX/2,  strapHoleY - padY/2, -padT])
+        cube([padX, padY, padT], center=false);
+    }
+
+    // Center cutout (keeps strap from touching horn/case top)
+    translate([-cutoutX/2, -cutoutY/2, -0.1])
+      cube([cutoutX, cutoutY, cutoutZ], center=false);
+
+    // M3 holes
+    translate([0, -strapHoleY, -1])
+      cylinder(h=strapT + padT + 2, d=strapHoleDia, center=false, $fn=48);
+
+    translate([0,  strapHoleY, -1])
+      cylinder(h=strapT + padT + 2, d=strapHoleDia, center=false, $fn=48);
+
+    // Optional countersink (comment in if you want flat-head screws)
+    // csDiaTop = 6.2;
+    // csDiaBot = strapHoleDia;
+    // csH      = 1.8;
+    // translate([0, -strapHoleY, strapT - csH])
+    //   cylinder(h=csH+0.01, d1=csDiaTop, d2=csDiaBot, center=false, $fn=64);
+    // translate([0,  strapHoleY, strapT - csH])
+    //   cylinder(h=csH+0.01, d1=csDiaTop, d2=csDiaBot, center=false, $fn=64);
   }
 }
 

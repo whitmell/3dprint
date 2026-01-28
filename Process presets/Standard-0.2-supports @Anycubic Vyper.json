@@ -1,0 +1,20 @@
+{
+    "bridge_no_support": "1",
+    "enable_support": "1",
+    "from": "User",
+    "inherits": "0.2mm Standard @Anycubic Vyper",
+    "is_custom_defined": "0",
+    "name": "Standard-0.2-supports @Anycubic Vyper",
+    "print_settings_id": "Lighter @Anycubic Vyper",
+    "support_base_pattern": "lightning",
+    "support_base_pattern_spacing": "1",
+    "support_interface_bottom_layers": "0",
+    "support_interface_spacing": "0.3",
+    "support_interface_top_layers": "2",
+    "support_object_xy_distance": "0.5",
+    "support_on_build_plate_only": "1",
+    "support_style": "snug",
+    "support_threshold_angle": "45",
+    "support_top_z_distance": "0.25",
+    "version": "2.3.1.10"
+}
