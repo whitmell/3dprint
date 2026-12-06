@@ -37,6 +37,9 @@ base = 2.5;
 
 cableNotchW = 9.0;
 cableNotchH = 3.0;
+cableGrooveW = 3.6;
+cableGrooveH = 6.5;
+cableGrooveD = 0.5;
 
 windowX = 14.0;
 windowZ = 14.0;
@@ -70,8 +73,11 @@ slotR2 = 12.0;
 pinDia = 2.0;          // metal pin nominal
 pinHoleDia = 2.2;      // print clearance
 pinRadiusFromCenter = 24.0;
-pinCollarOD = 5.0;
+pinCollarOD = 8.0;
 pinCollarT  = 2.0;
+
+shaftD = 5.5;
+shaftT = 2.0;
 
 // ------------------------
 // Derived dimensions
@@ -170,6 +176,10 @@ module bracket() {
     translate([-outerLen/2, -cableNotchW/2, 0])
       cube([wall + 1.0, cableNotchW, base + cableNotchH], center=false);
 
+    // Cable groove
+    translate([-outerLen/2 + wall - cableGrooveD, -cableGrooveW/2, 0])
+      cube([1.0, cableGrooveW, base + cableGrooveH], center=false);
+
     // Side windows to reduce weight (optional)
     // Left wall window
     translate([-windowX/2, -outerWid/2, base + (pocketHgt - windowZ)/2])
@@ -206,6 +216,11 @@ module pinarm() {
       translate([pinRadiusFromCenter, 0, armPlateT])
         cylinder(h=pinCollarT, d=pinCollarOD, center=false, $fn=64);
     }
+    
+    
+    // Shaft cutout
+    translate([pinRadiusFromCenter, 0, -1.0])
+        cylinder(h=shaftT + 1.0, d=shaftD, center=false, $fn=64);
 
     // Center clearance for horn screw boss
     translate([0,0,-1])

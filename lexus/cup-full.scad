@@ -1,0 +1,259 @@
+// =====================================
+// Double cup-holder insert
+// Concave profile with true inset walls
+// Rounded convex corners
+// Units: mm
+// =====================================
+
+$fn = 32;
+
+// -----------------------------
+// Main dimensions
+// -----------------------------
+baseLength = 190;
+topLength  = 200;
+height     = 70;
+
+
+// Width of the two larger cup zones
+baseEndWidth = 70;
+topEndWidth  = 85;
+
+// Width of the center rectangular neck
+baseMidWidth = 35;
+topMidWidth  = 42.5;
+
+// Length of each large end zone
+baseEndLen = 63.5;
+topEndLen  = 73;
+
+// Length of the center rectangular neck
+baseMidLen = 31;
+topMidLen  = 34.17;
+
+// Shell thickness
+wallThickness   = 1.0;
+bottomThickness = 1.5;
+
+// Corner rounding
+cornerRadius = 6.0;                         // 0.3 cm
+innerCornerRadius = max(0.4, cornerRadius - wallThickness);
+cornerSegments = 10;                         // per rounded corner
+
+// -----------------------------
+// Base profile points
+// Long axis = Y
+// -----------------------------
+function doubleHolderPoints(totalLength, endWidth, midWidth, endLen, midLen) =
+    let(
+        halfL = totalLength / 2,
+        halfEndW = endWidth / 2,
+        halfMidW = midWidth / 2,
+        halfEndLen = endLen / 2,
+        halfMidLen = midLen / 2
+    )
+    [
+        [-halfEndW,  halfL],         // 0
+        [ halfEndW,  halfL],         // 1
+        [ halfEndW,  halfEndLen],    // 2
+        [ halfMidW,  halfMidLen],    // 3
+        [ halfMidW, -halfMidLen],    // 4
+        [ halfEndW, -halfEndLen],    // 5
+        [ halfEndW, -halfL],         // 6
+        [-halfEndW, -halfL],         // 7
+        [-halfEndW, -halfEndLen],    // 8
+        [-halfMidW, -halfMidLen],    // 9
+        [-halfMidW,  halfMidLen],    // 10
+        [-halfEndW,  halfEndLen]     // 11
+    ];
+
+// -----------------------------
+// Vector helpers
+// -----------------------------
+function clamp(x, lo, hi) = x < lo ? lo : (x > hi ? hi : x);
+
+function vAdd(a, b) = [a[0] + b[0], a[1] + b[1]];
+function vSub(a, b) = [a[0] - b[0], a[1] - b[1]];
+function vMul(a, s) = [a[0] * s, a[1] * s];
+function vLen(a) = sqrt(a[0]*a[0] + a[1]*a[1]);
+function vDot(a, b) = a[0]*b[0] + a[1]*b[1];
+function vNorm(a) =
+    let(L = vLen(a))
+    (L < 0.000001 ? [0,0] : [a[0]/L, a[1]/L]);
+
+function cross2(a, b) = a[0]*b[1] - a[1]*b[0];
+
+// For clockwise polygons, inward normal is [dy, -dx] / len
+function inwardNormal(p1, p2) =
+    let(
+        e = vSub(p2, p1),
+        L = vLen(e)
+    )
+    [e[1] / L, -e[0] / L];
+
+// 2D line intersection of infinite lines AB and CD
+function lineIntersection(a, b, c, d) =
+    let(
+        x1 = a[0], y1 = a[1],
+        x2 = b[0], y2 = b[1],
+        x3 = c[0], y3 = c[1],
+        x4 = d[0], y4 = d[1],
+        den = (x1 - x2)*(y3 - y4) - (y1 - y2)*(x3 - x4)
+    )
+    [
+        ((x1*y2 - y1*x2)*(x3 - x4) - (x1 - x2)*(x3*y4 - y3*x4)) / den,
+        ((x1*y2 - y1*x2)*(y3 - y4) - (y1 - y2)*(x3*y4 - y3*x4)) / den
+    ];
+
+// True inward offset polygon
+function insetPolygon(points, d) =
+    [
+        for (i = [0 : len(points)-1])
+            let(
+                n = len(points),
+                pPrev = points[(i - 1 + n) % n],
+                pCurr = points[i],
+                pNext = points[(i + 1) % n],
+
+                n1 = inwardNormal(pPrev, pCurr),
+                n2 = inwardNormal(pCurr, pNext),
+
+                a1 = vAdd(pPrev, vMul(n1, d)),
+                b1 = vAdd(pCurr, vMul(n1, d)),
+                a2 = vAdd(pCurr, vMul(n2, d)),
+                b2 = vAdd(pNext, vMul(n2, d))
+            )
+            lineIntersection(a1, b1, a2, b2)
+    ];
+
+// -----------------------------
+// Corner rounding for convex corners only
+// Keeps the inward neck corners sharp
+// -----------------------------
+function roundedCornerChunk(points, i, r, segs) =
+    let(
+        n = len(points),
+        pPrev = points[(i - 1 + n) % n],
+        pCurr = points[i],
+        pNext = points[(i + 1) % n],
+
+        // directions along the polygon path
+        dirIn  = vNorm(vSub(pCurr, pPrev)),
+        dirOut = vNorm(vSub(pNext, pCurr)),
+
+        // vectors from vertex pointing out along the two incident edges
+        backDir = vNorm(vSub(pPrev, pCurr)),
+        fwdDir  = vNorm(vSub(pNext, pCurr)),
+
+        turn = cross2(dirIn, dirOut),
+        convex = turn < -0.000001,
+
+        alpha = acos(clamp(vDot(backDir, fwdDir), -1, 1)),
+        trim = r / tan(alpha / 2),
+        centerDist = r / sin(alpha / 2),
+
+        bisector = vNorm(vAdd(backDir, fwdDir)),
+        t1 = vAdd(pCurr, vMul(backDir, trim)),
+        t2 = vAdd(pCurr, vMul(fwdDir, trim)),
+        center = vAdd(pCurr, vMul(bisector, centerDist)),
+
+        a1 = atan2(t1[1] - center[1], t1[0] - center[0]),
+        a2raw = atan2(t2[1] - center[1], t2[0] - center[0]),
+        a2 = (a2raw > a1) ? (a2raw - 360) : a2raw
+    )
+    (!convex || r <= 0.001 || alpha <= 0.001 || alpha >= 179.999) ?
+        [pCurr] :
+        [ for (s = [0:segs])
+            let(a = a1 + (a2 - a1) * s / segs)
+            [ center[0] + r * cos(a), center[1] + r * sin(a) ]
+        ];
+
+function roundedPolygonPoints(points, r, segs=6) =
+    [ for (i = [0 : len(points)-1]) each roundedCornerChunk(points, i, r, segs) ];
+
+// -----------------------------
+// Convert 2D points to 3D
+// -----------------------------
+function ptsAtZ(pts, z) = [ for (p = pts) [p[0], p[1], z] ];
+function reversedIndices(n) = [ for (i = [n-1 : -1 : 0]) i ];
+
+// -----------------------------
+// Loft between two equal-point profiles
+// -----------------------------
+module loftShape(bottomPts2D, topPts2D, z0, z1) {
+    n = len(bottomPts2D);
+
+    bottom3D = ptsAtZ(bottomPts2D, z0);
+    top3D    = ptsAtZ(topPts2D, z1);
+
+    points = concat(bottom3D, top3D);
+
+    faces = concat(
+        [ reversedIndices(n) ],
+        [ [ for (i = [0:n-1]) n + i ] ],
+        [
+            for (i = [0:n-1])
+                let(
+                    j = (i + 1) % n,
+                    bi = i,
+                    bj = j,
+                    ti = n + i,
+                    tj = n + j
+                )
+                [bi, bj, tj, ti]
+        ]
+    );
+
+    polyhedron(points = points, faces = faces, convexity = 10);
+}
+
+// -----------------------------
+// Outer profiles
+// -----------------------------
+outerBottomPtsRaw = doubleHolderPoints(
+    baseLength,
+    baseEndWidth,
+    baseMidWidth,
+    baseEndLen,
+    baseMidLen
+);
+
+outerTopPtsRaw = doubleHolderPoints(
+    topLength,
+    topEndWidth,
+    topMidWidth,
+    topEndLen,
+    topMidLen
+);
+
+// -----------------------------
+// Inner profiles as true inset
+// -----------------------------
+innerBottomPtsRaw = insetPolygon(outerBottomPtsRaw, wallThickness);
+innerTopPtsRaw    = insetPolygon(outerTopPtsRaw, wallThickness);
+
+// -----------------------------
+// Rounded profiles
+// -----------------------------
+outerBottomPts = roundedPolygonPoints(outerBottomPtsRaw, cornerRadius, cornerSegments);
+outerTopPts    = roundedPolygonPoints(outerTopPtsRaw,    cornerRadius, cornerSegments);
+
+innerBottomPts = roundedPolygonPoints(innerBottomPtsRaw, innerCornerRadius, cornerSegments);
+innerTopPts    = roundedPolygonPoints(innerTopPtsRaw,    innerCornerRadius, cornerSegments);
+
+// -----------------------------
+// Final model
+// -----------------------------
+difference() {
+    loftShape(outerBottomPts, outerTopPts, 0, height);
+    loftShape(innerBottomPts, innerTopPts, bottomThickness, height);
+}
+
+// -----------------------------
+// Optional 2D debug views
+// Uncomment one of these if needed
+// -----------------------------
+// polygon(points = outerBottomPtsRaw);
+// translate([250,0,0]) polygon(points = outerBottomPts);
+// translate([0,-250,0]) polygon(points = innerBottomPtsRaw);
+// translate([250,-250,0]) polygon(points = innerBottomPts);
