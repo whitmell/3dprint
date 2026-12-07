@@ -43,6 +43,12 @@ All slot dimensions are measured from the **left and front edges of the cut plyw
 
 For hand cutting, drill the two 25.40 mm round ends of each slot. Their centers are 88.90 mm to either side of the gallon slot center or 63.50 mm to either side of each smaller slot center. Join the holes with straight tangent cuts and sand the edges smooth. Lift the small lid through a slot to access the auxiliary cavity.
 
+### Fit the glue-on tray corner supports
+
+Print eight copies of `tray_corner_support.stl`, four per tray. Each is a triangular block with 12 mm legs and a height of 5 mm. Place a triangular face flat on the build plate and print without supports.
+
+Once the tray is assembled, dry-fit one block into each inside corner, with its two square sides against the tray walls. Lay a straightedge across the plywood ledge and bring the block up until its top is flush with the ledge. Glue the two square sides to the walls at that height. Keep adhesive off the top face, let it cure, then check that the lid sits flat on all four supports.
+
 ## Update the model
 
 Open `organizer.scad` and edit the inputs at the top. Use `part = "assembly"` and `show_lids = true` to inspect the layout with the lids. Select each segment by its filename stem, render with F6, and export STL. Select `gallon_lid` or `small_lid`, render, and export SVG for updated plywood patterns. Recheck segment bounds in your slicer after changing dimensions.

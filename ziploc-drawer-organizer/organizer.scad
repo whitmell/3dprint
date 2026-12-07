@@ -1,7 +1,8 @@
 // Ziploc drawer organizer. Dimensions in mm. F6 to render, then export.
-// part: assembly, G1, G2, S1, S2, S3, S4, gallon_lid, small_lid
+// part: assembly, G1, G2, S1, S2, S3, S4, gallon_lid, small_lid, tray_corner_support
 part = "assembly";
 show_lids = false;
+show_corner_supports = true;
 inch = 25.4;
 
 // Measure drawer and plywood before committing to the full print.
@@ -29,6 +30,8 @@ glue_gap = 0.20;      // Per side of keys and at their tips
 slot_width = 1 * inch;
 gallon_slot_length = 8 * inch;
 small_slot_length = 6 * inch;
+corner_support_leg = 12;
+corner_support_height = 5;
 
 w = gallon_clear + 2*wall;
 divider = wall + small_clear;
@@ -129,9 +132,28 @@ module lid(d, small) {
     }
 }
 
+module tray_corner_support() {
+    assert(corner_support_leg > 0 && corner_support_height > 0);
+    linear_extrude(corner_support_height)
+        polygon([[0,0],[corner_support_leg,0],[0,corner_support_leg]]);
+}
+
+module fitted_corner_supports(d) {
+    for (right = [0,1], rear = [0,1])
+        color("steelblue")
+            translate([right ? w-wall : wall, rear ? d-wall : wall,
+                       seat-corner_support_height])
+                scale([right ? -1 : 1,rear ? -1 : 1,1])
+                    tray_corner_support();
+}
+
 if (part == "assembly") {
     tray(gallon_depth,false);
     translate([0,gallon_depth+module_gap,0]) tray(small_depth,true);
+    if (show_corner_supports) {
+        fitted_corner_supports(gallon_depth);
+        translate([0,gallon_depth+module_gap,0]) fitted_corner_supports(small_depth);
+    }
     if (show_lids) {
         color("burlywood") translate([0,0,seat])
             linear_extrude(plywood) lid(gallon_depth,false);
@@ -146,4 +168,5 @@ else if (part == "S3") segment(true,false,false);
 else if (part == "S4") segment(true,false,true);
 else if (part == "gallon_lid") lid(gallon_depth,false);
 else if (part == "small_lid") lid(small_depth,true);
+else if (part == "tray_corner_support") tray_corner_support();
 else assert(false,str("Unknown part: ",part));
